@@ -92,6 +92,11 @@ svg.i {
 }
 .stage.near .bar i { background: var(--abg); }
 .stage.over .bar, .stage.idle .bar { opacity: 0; }
+.stage.meeting .clock { bottom: 13cqh; }
+.meet {
+  position: absolute; left: 0; right: 0; bottom: 5cqh; text-align: center; line-height: 1;
+  font-size: max(12px, min(8cqh, 6cqw)); font-variant-numeric: tabular-nums; opacity: .62;
+}
 .flash { position: absolute; inset: 0; background: var(--fg); opacity: 0; pointer-events: none; }
 .stage.over .flash { background: var(--afg); }
 .flash.on { animation: flash .6s ease-out 1; }
@@ -121,7 +126,7 @@ svg.i {
   animation: nudge 1.6s ease-in-out infinite;
 }
 @keyframes nudge { 0%, 100% { scale: 1; } 50% { scale: 1.1; } }
-.sign.shake { animation: shake .4s; }
+.sign.shake, .shake { animation: shake .4s; }
 @keyframes shake { 20%, 60% { translate: -8px 0; } 40%, 80% { translate: 8px 0; } }
 .lost {
   position: absolute; left: max(16px, env(safe-area-inset-left)); top: max(16px, env(safe-area-inset-top));
@@ -155,6 +160,10 @@ svg.i {
   position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: min(5vh, 36px); padding: 20px;
 }
+.entry { display: grid; justify-items: center; gap: min(5vh, 36px); }
+.as { display: flex; gap: 4px; padding: 4px; border-radius: 18px; background: var(--panel); }
+.as button { padding: 0 22px; height: 44px; border-radius: 14px; font-size: 17px; color: #9a9aa2; }
+.as button[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
 .slots { display: flex; gap: 8px; }
 .slots span {
   width: 46px; height: 68px; border-radius: 14px; background: var(--panel);
@@ -183,6 +192,9 @@ svg.i {
 }
 .top { display: flex; align-items: center; justify-content: space-between; height: 40px; }
 .top button { width: 40px; height: 40px; border-radius: 50%; font-size: 20px; color: #9a9aa2; }
+.top .side { display: flex; align-items: center; gap: 4px; }
+.top .end { width: auto; padding: 0 14px; border-radius: 20px; font-size: 15px; background: var(--panel-2); color: var(--paper); }
+.top .end.sure { background: var(--alert); }
 .top .room { font-size: 26px; letter-spacing: .08em; color: #9a9aa2; line-height: 1; white-space: nowrap; }
 .mirror { position: relative; aspect-ratio: 16 / 7; border-radius: 22px; overflow: hidden; }
 .mirror .stage { position: absolute; inset: 0; }
@@ -229,6 +241,8 @@ svg.i {
 .swatches label { background: conic-gradient(#f43f5e, #f59e0b, #84cc16, #06b6d4, #6366f1, #d946ef, #f43f5e); overflow: hidden; }
 .swatches label input { position: absolute; inset: -10px; width: 200%; height: 200%; opacity: 0; cursor: pointer; }
 #remote.down .go, #remote.down .row, #remote.down .limit, #remote.down .swatches { opacity: .35; pointer-events: none; }
+/* The live picture behind video picture-in-picture. It has to be rendered, so it is tiny rather than hidden. */
+.pipsrc { position: fixed; left: 0; bottom: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
 @media (max-height: 620px) {
   #remote { gap: 8px; }
   .mirror { aspect-ratio: 16 / 5; }
@@ -257,6 +271,7 @@ svg.i {
 <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M12 20h.01" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /><path d="M5 12.859a10 10 0 0 1 5.17-2.69" /><path d="M19 12.859a10 10 0 0 0-2.007-1.523" /><path d="M2 8.82a15 15 0 0 1 4.177-2.643" /><path d="M22 8.82a15 15 0 0 0-11.288-3.764" /><path d="m2 2 20 20" /></symbol>
 <symbol id="i-alarm-clock" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2 2" /><path d="M5 3 2 6" /><path d="m22 6-3-3" /><path d="M6.38 18.7 4 21" /><path d="M17.64 18.67 20 21" /></symbol>
 <symbol id="i-alarm-clock-off" viewBox="0 0 24 24"><path d="M6.87 6.87a8 8 0 1 0 11.26 11.26" /><path d="M19.9 14.25a8 8 0 0 0-9.15-9.15" /><path d="m22 6-3-3" /><path d="M6.26 18.67 4 21" /><path d="m2 2 20 20" /><path d="M4 4 2 6" /></symbol>
+<symbol id="i-pip" viewBox="0 0 24 24"><path d="M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h4" /><rect width="10" height="7" x="12" y="13" rx="2" /></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></symbol>
 </svg>
 
@@ -267,19 +282,25 @@ svg.i {
     <div class="qr" id="qr"></div>
     <div class="code" id="code"></div>
     <button class="chip close" id="pairClose" aria-label="關閉" hidden><svg class="i"><use href="#i-x"/></svg></button>
-    <button class="chip corner" id="toJoin" aria-label="輸入代碼成為後台"><svg class="i"><use href="#i-grip"/></svg></button>
+    <button class="chip corner" id="toJoin" aria-label="輸入代碼加入房間"><svg class="i"><use href="#i-grip"/></svg></button>
   </section>
   <div class="tools">
     <button class="chip" id="showPair" aria-label="顯示配對碼"><svg class="i"><use href="#i-qr-code"/></svg></button>
+    <button class="chip" id="pip" aria-label="子母畫面" hidden><svg class="i"><use href="#i-pip"/></svg></button>
     <button class="chip" id="full" aria-label="全螢幕"><svg class="i"><use href="#i-maximize"/></svg></button>
   </div>
   <button class="sign" id="sound" aria-label="啟用聲音"><svg class="i"><use href="#i-volume-x"/></svg></button>
-  <div class="lost" id="lost" hidden><svg class="i"><use href="#i-wifi-off"/></svg></div>
+  <div class="lost" id="lost" hidden><svg class="i"><use id="lostIcon" href="#i-wifi-off"/></svg></div>
 </main>
 
 <!-- Enter a room number -->
 <main id="join" hidden>
-  <div class="slots" id="slots"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+  <div class="entry">
+    <div class="as" id="as">
+      <button data-as="" aria-pressed="true">遙控器</button><button data-as="/screen" aria-pressed="false">大螢幕</button>
+    </div>
+    <div class="slots" id="slots"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+  </div>
   <div class="pad" id="pad">
     <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
     <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
@@ -294,7 +315,11 @@ svg.i {
 <main id="remote" hidden>
   <div class="top">
     <button id="leave" aria-label="離開"><svg class="i"><use href="#i-x"/></svg></button>
-    <div class="room" id="room"></div>
+    <div class="side">
+      <button class="end" id="end" hidden>結束會議</button>
+      <button id="pipR" aria-label="子母畫面" hidden><svg class="i"><use href="#i-pip"/></svg></button>
+      <div class="room" id="room"></div>
+    </div>
   </div>
   <div class="mirror">
     <div id="mini"></div>
@@ -330,9 +355,19 @@ const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(
 const spaced = (code) => code.slice(0, 3) + " " + code.slice(3);
 
 /* ── Shared timer state. The big screen's clock is the authority; `offset` maps ours onto it. ── */
-const S = { startAt: null, n: 300, color: "#0b0b0c", auto: true };
+// `meetAt` is when the meeting began: the first start. Restarting or stopping the timer leaves it alone.
+const IDLE = { startAt: null, meetAt: null, n: 300, color: "#0b0b0c", auto: true };
+const S = { ...IDLE };
 let offset = 0;
-const elapsed = () => (S.startAt == null ? 0 : Math.max(0, Date.now() + offset - S.startAt));
+const since = (at) => (at == null ? 0 : Math.max(0, Date.now() + offset - at));
+const elapsed = () => since(S.startAt);
+const isOver = () => S.startAt != null && elapsed() >= S.n * 1000;
+
+function meeting() {
+  if (S.meetAt == null) return "";
+  const t = Math.floor(since(S.meetAt) / 1000), h = Math.floor(t / 3600), p = (v) => String(v).padStart(2, "0");
+  return "會議 " + (h ? h + ":" + p(Math.floor(t / 60) % 60) : Math.floor(t / 60)) + ":" + p(t % 60);
+}
 
 function format(ms, over) {
   const t = Math.floor(ms / 1000);
@@ -361,19 +396,20 @@ function isReddish([r, g, b]) {
   const h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
   return h < 0.45 || h > 5.6;
 }
-function paint(el, hex) {
+function palette(hex) {
   const c = rgb(hex);
   const fg = luminance(c) > 0.3 ? "#0b0b0c" : "#ffffff";
   // Overtime turns red. If the chosen colour is already red, invert instead.
   const red = isReddish(c);
-  el.style.setProperty("--bg", hex);
-  el.style.setProperty("--fg", fg);
-  el.style.setProperty("--abg", red ? fg : "#e5241c");
-  el.style.setProperty("--afg", red ? hex : "#ffffff");
+  return { bg: hex, fg, abg: red ? fg : "#e5241c", afg: red ? hex : "#ffffff" };
+}
+function paint(el, hex) {
+  const p = palette(hex);
+  for (const k in p) el.style.setProperty("--" + k, p[k]);
 }
 
 /* ── Digit metrics, measured from the loaded font so every digit sits in an equal cell ── */
-const M = { digit: 0.5, colon: 0.25, height: 0.72 };
+const M = { digit: 0.5, colon: 0.25, height: 0.72, lift: 0 };
 function measure() {
   const ctx = document.createElement("canvas").getContext("2d");
   ctx.font = '800 200px "Digits"';
@@ -392,18 +428,20 @@ function measure() {
   const baseline = (1 - (asc + desc)) / 2 + asc;
   const shift = 0.5 - (baseline - M.height / 2);
   const colonMid = (col.actualBoundingBoxAscent - col.actualBoundingBoxDescent) / 2 / 200;
+  M.lift = M.height / 2 - colonMid;
   const root = document.documentElement.style;
   root.setProperty("--dw", M.digit.toFixed(4));
   root.setProperty("--cw", M.colon.toFixed(4));
   root.setProperty("--shift", shift.toFixed(4));
-  root.setProperty("--cshift", (M.height / 2 - colonMid).toFixed(4));
+  root.setProperty("--cshift", M.lift.toFixed(4));
 }
 
 /* ── A clock face: digits that fill their box, a progress bar, a flash layer ── */
 function makeStage(root) {
   root.classList.add("stage");
-  root.innerHTML = '<div class="clock"><div class="digits"></div></div><div class="bar"><i></i></div><div class="flash"></div>';
-  const box = root.firstChild, row = box.firstChild, fill = root.querySelector(".bar i"), flashEl = root.lastChild;
+  root.innerHTML = '<div class="clock"><div class="digits"></div></div><div class="meet"></div><div class="bar"><i></i></div><div class="flash"></div>';
+  const box = root.firstChild, row = box.firstChild, fill = root.querySelector(".bar i"), flashEl = root.lastChild, meetEl = root.querySelector(".meet");
+  const doc = root.ownerDocument; // may be the picture-in-picture window's document
   let cells = [], shape = "", last = "", wasOver = null, wasRun = null, pct = -1;
 
   function fit() {
@@ -413,7 +451,7 @@ function makeStage(root) {
     for (const ch of shape) em += ch === ":" ? M.colon : M.digit;
     row.style.fontSize = Math.min((w * 0.93) / em, (h * 0.78) / M.height) + "px";
   }
-  new ResizeObserver(fit).observe(box);
+  new doc.defaultView.ResizeObserver(fit).observe(box);
 
   function draw(str, cc) {
     const sh = str.replace(/\d/g, "0");
@@ -421,7 +459,7 @@ function makeStage(root) {
       shape = sh; last = ""; cells = [];
       row.textContent = "";
       for (let i = 0; i < str.length; i++) {
-        const s = document.createElement("span");
+        const s = doc.createElement("span");
         s.className = (str[i] === ":" ? "c" : "d") + (cc >= 0 && i >= cc ? " cc" : "");
         row.append(s); cells.push(s);
       }
@@ -441,6 +479,8 @@ function makeStage(root) {
       const over = run && ms >= limit;
       const [str, cc] = format(ms, over);
       draw(str, cc);
+      const meet = meeting();
+      if (meetEl.textContent !== meet) { meetEl.textContent = meet; root.classList.toggle("meeting", !!meet); }
       const p = run ? Math.min(1, ms / limit) : 0;
       if (Math.abs(p - pct) > 0.0004) { pct = p; fill.style.transform = "scaleX(" + p.toFixed(4) + ")"; }
       let crossed = false;
@@ -463,7 +503,9 @@ function makeStage(root) {
    meet on a topic named after the room number. Every relay in the list is used at once,
    so the room keeps working when one of them is down.
      <room>/s  state, published by the big screen and kept by the relay for late joiners
-     <room>/c  commands, published by remotes                                          */
+     <room>/c  commands, published by remotes
+   One big screen, the host, owns the timer. Remotes and extra screens follow it.     */
+const HEARS = { host: ["c"], remote: ["s"], screen: ["s", "c"] };
 const RELAYS = window.__OT_RELAYS || [
   "wss://broker.emqx.io:8084/mqtt",
   "wss://broker.hivemq.com:8884/mqtt",
@@ -473,7 +515,7 @@ const TOPIC = "overtime-k3x9/v1/";
 
 function link(code, role, on) {
   const base = TOPIC + code + "/";
-  const listen = base + (role === "display" ? "c" : "s"), talk = base + (role === "display" ? "s" : "c");
+  const listen = HEARS[role].map((ch) => base + ch), talk = base + (role === "host" ? "s" : "c");
   const text = new TextDecoder();
   let closed = false;
   const status = () => { if (!closed) on.up(clients.some((c) => c.connected)); };
@@ -487,13 +529,14 @@ function link(code, role, on) {
     c.on("error", () => {});
     c.on("message", (topic, payload, packet) => {
       let m; try { m = JSON.parse(text.decode(payload)); } catch { return; }
-      if (m && typeof m === "object") on.msg(m, packet.retain === true);
+      if (m && typeof m === "object") on.msg(m, packet.retain === true, topic.at(-1));
     });
     return c;
   });
   const wake = () => {
     if (document.visibilityState !== "visible" || closed) return;
-    for (const c of clients) if (!c.connected) c.reconnect();
+    // Relays that dropped retry by themselves every 3 s. Calling reconnect() on one that is still
+    // connecting opens a second socket with the same id; the two kick each other out and commands get lost.
     if (clients.some((c) => c.connected)) on.open();
   };
   document.addEventListener("visibilitychange", wake);
@@ -510,23 +553,48 @@ function link(code, role, on) {
   };
 }
 
-/* ── Bell: decoded once and played on demand ── */
+/* ── Each command arrives once per relay; act on it once ── */
+function once() {
+  const done = new Set();
+  return (id) => {
+    if (typeof id !== "string" || done.has(id)) return false;
+    if (done.size > 400) done.clear();
+    done.add(id);
+    return true;
+  };
+}
+
+/* ── Sound: the soft double beep of a digital watch, computed rather than loaded ── */
+const BEEP = { hz: 2000, on: 0.07, gap: 0.08, volume: 0.22 };
 const bell = (() => {
-  let ctx, buf, raw;
-  const file = fetch("bell.mp3").then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+  let ctx, buf;
+  const context = () => {
+    if (!ctx) {
+      try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    return ctx;
+  };
+  function render() {
+    const { hz, on, gap, volume } = BEEP, rate = ctx.sampleRate;
+    const out = ctx.createBuffer(1, Math.ceil(rate * (on * 2 + gap)), rate), d = out.getChannelData(0);
+    for (const from of [0, on + gap]) {
+      const n = Math.floor(on * rate), at = Math.floor(from * rate);
+      for (let i = 0; i < n; i++) {
+        const edge = Math.min(1, i / (rate * 0.004), (n - i) / (rate * 0.004)); // no click at either end
+        const w = (2 * Math.PI * hz * i) / rate;
+        d[at + i] = volume * edge * (Math.sin(w) + 0.2 * Math.sin(3 * w));
+      }
+    }
+    return out;
+  }
   return {
-    get ready() { return !!(ctx && buf && ctx.state === "running"); },
+    get ready() { return !!(buf && ctx.state === "running"); },
     // Must be called from a tap or key press: browsers only allow sound after one.
     async arm() {
-      if (!ctx) {
-        try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
-        ctx = new (window.AudioContext || window.webkitAudioContext)();
-      }
+      context();
       if (ctx.state !== "running") { try { await ctx.resume(); } catch {} }
-      if (!buf) {
-        raw = raw || (await file);
-        if (raw) { try { buf = await ctx.decodeAudioData(raw.slice(0)); } catch {} }
-      }
+      buf = buf || render();
       return this.ready;
     },
     ring() {
@@ -535,27 +603,232 @@ const bell = (() => {
       src.buffer = buf; src.connect(ctx.destination); src.start();
       return true;
     },
+    // A silent track: phones keep a page running in the background only while it is playing audio.
+    silence() { return context().createMediaStreamDestination().stream.getAudioTracks()[0]; },
+  };
+})();
+
+/* ── Picture-in-picture: a small clock that floats above other apps ──
+   Desktop Chrome, Edge and Firefox can float a real page. Safari and Android can only float a
+   video, so there the clock is drawn on a canvas that feeds one.                            */
+const pip = (() => {
+  const asPage = "documentPictureInPicture" in window;
+  let stage = null, color = "", win = null;             // page mode
+  let video = null, ctx = null, drawn = 0, flashTill = 0; // video mode
+  const W = 640, H = 360;
+  const floating = () => !!video && (document.pictureInPictureElement === video || video.webkitPresentationMode === "picture-in-picture");
+
+  async function openPage() {
+    win = await documentPictureInPicture.requestWindow({ width: 384, height: 216 });
+    const d = win.document;
+    d.title = "Overtime";
+    d.documentElement.style.cssText = document.documentElement.style.cssText;
+    const css = d.createElement("style");
+    css.textContent = document.querySelector("style").textContent.replaceAll('url("', 'url("' + new URL(".", location.href).href);
+    d.head.append(css);
+    const root = d.createElement("div");
+    root.style.cssText = "position:fixed;inset:0";
+    d.body.append(root);
+    color = ""; stage = makeStage(root);
+    win.addEventListener("pagehide", () => { stage = win = null; });
+    d.fonts.load('800 100px "Digits"').catch(() => {}).then(() => stage?.fit());
+  }
+
+  function draw() {
+    const p = palette(S.color), over = isOver(), run = S.startAt != null, flash = Date.now() < flashTill;
+    let bg = over ? p.abg : p.bg, fg = over ? p.afg : p.fg;
+    if (flash) [bg, fg] = [fg, bg];
+    ctx.globalAlpha = 1; ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    const [str, cc] = format(elapsed(), over), meet = meeting();
+    let em = 0;
+    for (const ch of str) em += ch === ":" ? M.colon : M.digit;
+    const size = Math.min((W * 0.93) / em, (H * (meet ? 0.66 : 0.78)) / M.height);
+    const base = H * (meet ? 0.435 : 0.485) + (M.height * size) / 2;
+    ctx.fillStyle = fg; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+    ctx.font = "800 " + size + 'px "Digits"';
+    let x = (W - em * size) / 2;
+    [...str].forEach((ch, i) => {
+      const colon = ch === ":", w = (colon ? M.colon : M.digit) * size;
+      ctx.globalAlpha = !run ? 0.26 : cc >= 0 && i >= cc ? 0.62 : 1;
+      ctx.fillText(ch, x + w / 2, base - (colon ? M.lift * size : 0));
+      x += w;
+    });
+    if (meet) {
+      ctx.globalAlpha = 0.7; ctx.font = '800 32px "Digits", system-ui, sans-serif';
+      ctx.fillText(meet, W / 2, H * 0.93);
+    }
+    if (run && !over) {
+      const done = elapsed() / (S.n * 1000);
+      ctx.globalAlpha = 0.14; ctx.fillRect(0, H - 8, W, 8);
+      ctx.globalAlpha = 1; ctx.fillStyle = done > 0.8 ? p.abg : fg; ctx.fillRect(0, H - 8, W * done, 8);
+    }
+  }
+
+  function prepare() {
+    const canvas = document.createElement("canvas");
+    canvas.width = W; canvas.height = H;
+    ctx = canvas.getContext("2d");
+    video = document.createElement("video");
+    video.className = "pipsrc"; video.muted = video.playsInline = video.autoplay = true;
+    video.setAttribute("aria-hidden", "true");
+    const can = canvas.captureStream && (document.pictureInPictureEnabled || video.webkitSupportsPresentationMode?.("picture-in-picture"));
+    if (!can) { video = null; return false; }
+    video.srcObject = canvas.captureStream();
+    document.body.append(video);
+    // The small window has its own pause button; a paused clock would show a wrong time.
+    video.addEventListener("pause", () => { if (floating()) video.play().catch(() => {}); });
+    video.addEventListener("leavepictureinpicture", () => { video.muted = true; });
+    video.play().catch(() => {});
+    return true;
+  }
+
+  async function openVideo() {
+    draw();
+    if (!video.srcObject.getAudioTracks().length) { try { video.srcObject.addTrack(bell.silence()); } catch {} }
+    video.muted = false;
+    const playing = video.play(); // not awaited yet: the request below must stay inside the tap
+    playing.catch(() => {});
+    if (video.requestPictureInPicture) {
+      if (video.readyState < 1) await playing;
+      await video.requestPictureInPicture();
+    } else video.webkitSetPresentationMode("picture-in-picture");
+  }
+
+  return {
+    // Called after the font is measured, so the first picture is already right.
+    init() {
+      if (!asPage && !prepare()) return;
+      for (const id of ["pip", "pipR"]) { $(id).hidden = false; $(id).onclick = () => this.toggle($(id)); }
+    },
+    async toggle(button) {
+      try {
+        if (win) win.close();
+        else if (floating()) {
+          if (document.pictureInPictureElement) await document.exitPictureInPicture();
+          else video.webkitSetPresentationMode("inline");
+        } else await (asPage ? openPage() : openVideo());
+      } catch {
+        if (video) video.muted = true;
+        button.classList.remove("shake"); void button.offsetWidth; button.classList.add("shake");
+      }
+    },
+    flash() { stage?.flash(); flashTill = Date.now() + 250; },
+    update() {
+      if (stage) {
+        if (color !== S.color) stage.paint(color = S.color);
+        stage.update();
+      } else if (video && (floating() || video.readyState < 2) && Date.now() - drawn >= 90) {
+        drawn = Date.now(); draw();
+      }
+    },
   };
 })();
 
 /* ── Views ── */
 const views = { display: $("display"), join: $("join"), remote: $("remote") };
 let stop = () => {};
-let frame = 0;
 function show(name) { for (const k in views) views[k].hidden = k !== name; }
-function loop(fn) { cancelAnimationFrame(frame); const step = () => { fn(); frame = requestAnimationFrame(step); }; step(); }
 
-/* Display ───────────────────────────────────────────────
-   The big screen owns the timer: it applies commands, stamps times with its own clock,
-   and publishes the result. Its state also lives in this browser, so a reload loses nothing. */
+// Browsers stop animation frames for a page that is covered, say by slides, but the bell and the
+// floating clock must go on. A worker's timer is not slowed down, so it steps in when frames stop.
+let tick = () => {}, ticked = 0;
+const step = () => { ticked = Date.now(); tick(); pip.update(); };
+const frames = () => { step(); requestAnimationFrame(frames); };
+const metronome = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 100)"])));
+metronome.onmessage = () => { if (Date.now() - ticked > 90) step(); };
+
+/* Big screens ────────────────────────────────────────── */
 const face = makeStage($("face"));
 const STALE = 12 * 60 * 60 * 1000;
 
-function startDisplay() {
+// What every big screen does, host or not: sound, full screen, staying awake, tools that fade away.
+function bigScreen(code, paired) {
   show("display");
   const el = views.display, pair = $("pair"), sound = $("sound");
-  let seen = false, forced = false, quietTimer, lock = null;
-  const done = new Set();
+  let forced = false, quietTimer, lock = null, arming = false, stopped = false;
+
+  $("code").textContent = spaced(code);
+  const qr = qrcode(0, "M");
+  qr.addData(location.href.split("#")[0] + "#" + code);
+  qr.make();
+  $("qr").innerHTML = qr.createSvgTag({ cellSize: 8, margin: 0, scalable: true });
+
+  const refresh = () => {
+    pair.hidden = paired() && !forced;
+    $("pairClose").hidden = !paired();
+    sound.hidden = bell.ready;
+  };
+  function ring() {
+    face.flash(); pip.flash();
+    if (bell.ring()) return;
+    sound.hidden = false;
+    sound.classList.remove("shake"); void sound.offsetWidth; sound.classList.add("shake");
+  }
+
+  // Any tap or key arms the sound, then rings once so the room can check the volume.
+  async function arm() {
+    wakeLock();
+    if (bell.ready || arming) return;
+    arming = true;
+    const ok = await bell.arm();
+    arming = false;
+    if (stopped) return;
+    if (ok) ring();
+    refresh();
+  }
+  async function wakeLock() {
+    if (lock || !("wakeLock" in navigator) || document.visibilityState !== "visible") return;
+    try { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => { lock = null; }); } catch {}
+  }
+  function stir() {
+    el.classList.remove("quiet");
+    clearTimeout(quietTimer);
+    quietTimer = setTimeout(() => el.classList.add("quiet"), 2600);
+  }
+  function toggleFull() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+
+  $("full").hidden = !document.fullscreenEnabled;
+  $("full").onclick = toggleFull;
+  $("showPair").onclick = () => { forced = true; refresh(); };
+  $("pairClose").onclick = () => { forced = false; refresh(); };
+  $("toJoin").onclick = () => { location.hash = "join"; };
+  el.ondblclick = (e) => { if (!e.target.closest("button")) toggleFull(); };
+  const events = {
+    click: arm,
+    pointermove: stir,
+    pointerdown: stir,
+    keydown(e) { arm(); if (e.key === "f" || e.key === "F") toggleFull(); },
+    visibilitychange() { wakeLock(); refresh(); },
+    fullscreenchange() { $("full").firstElementChild.firstElementChild.setAttribute("href", document.fullscreenElement ? "#i-minimize" : "#i-maximize"); },
+  };
+  for (const k in events) document.addEventListener(k, events[k]);
+
+  face.paint(S.color);
+  refresh(); stir(); wakeLock();
+  tick = () => { if (face.update() && S.auto) ring(); };
+
+  return {
+    refresh, ring,
+    unforce() { forced = false; },
+    lost(icon) { $("lost").hidden = !icon; if (icon) $("lostIcon").setAttribute("href", icon); },
+    stop() {
+      stopped = true;
+      clearTimeout(quietTimer);
+      for (const k in events) document.removeEventListener(k, events[k]);
+      lock?.release().catch(() => {});
+    },
+  };
+}
+
+/* Host ───────────────────────────────────────────────────
+   The host screen owns the timer: it applies commands, stamps times with its own clock,
+   and publishes the result. Its state also lives in this browser, so a reload loses nothing. */
+function startHost() {
+  let seen = false;
+  const fresh = once();
   offset = 0;
 
   let room = store.get("ot.room");
@@ -566,56 +839,50 @@ function startDisplay() {
     store.set("ot.room", room);
   }
   const saved = store.get("ot.state");
-  Object.assign(S, { startAt: null, n: 300, color: "#0b0b0c", auto: true });
+  Object.assign(S, IDLE);
   if (saved) {
     if (Number.isFinite(saved.n)) S.n = saved.n;
     if (/^#[0-9a-f]{6}$/.test(saved.color)) S.color = saved.color;
     if (typeof saved.auto === "boolean") S.auto = saved.auto;
     // A timer left running since yesterday is not one anybody is still watching.
-    if (Number.isFinite(saved.startAt) && Date.now() - saved.at < STALE) S.startAt = saved.startAt;
+    if (Date.now() - saved.at < STALE) {
+      if (Number.isFinite(saved.startAt)) S.startAt = saved.startAt;
+      if (Number.isFinite(saved.meetAt)) S.meetAt = saved.meetAt;
+    }
   }
 
-  $("code").textContent = spaced(room.code);
-  const qr = qrcode(0, "M");
-  qr.addData(location.href.split("#")[0] + "#" + room.code);
-  qr.make();
-  $("qr").innerHTML = qr.createSvgTag({ cellSize: 8, margin: 0, scalable: true });
-
-  const refresh = () => {
-    const paired = seen || S.startAt != null;
-    pair.hidden = paired && !forced;
-    $("pairClose").hidden = !paired;
-    sound.hidden = bell.ready;
-  };
+  const screen = bigScreen(room.code, () => seen || S.startAt != null || S.meetAt != null);
 
   function publish(re) {
     const now = Date.now();
     store.set("ot.state", { ...S, at: now });
-    net.send({ v: now, now, startAt: S.startAt, n: S.n, color: S.color, auto: S.auto, re }, true);
+    net.send({ v: now, now, ...S, re }, true);
   }
 
   function command(m) {
-    // The same command can arrive once per relay; act on it once.
-    if (typeof m.id !== "string" || done.has(m.id)) return;
-    if (done.size > 400) done.clear();
-    done.add(m.id);
+    if (!fresh(m.id)) return;
     const now = Date.now();
     switch (m.op) {
-      case "hello": // a remote joined, or is checking we are still here; the reply lets it sync its clock to ours
-        if (!seen) forced = false;
-        seen = true;
+      case "hello": // someone joined, or is checking we are still here; the reply lets them sync their clock to ours
+        if (m.as !== "screen") { // another screen cannot control us, so keep showing the code
+          if (!seen) screen.unforce();
+          seen = true;
+        }
         publish({ id: m.id, c: m.c });
-        refresh();
+        screen.refresh();
         return;
       case "start": // `at` is the remote's tap, already converted to our clock; trust it only if it is plausible
         S.startAt = Number.isFinite(m.at) && Math.abs(m.at - now) < 1500 ? Math.min(m.at, now) : now;
+        S.meetAt ??= S.startAt;
         break;
       case "stop":
         S.startAt = null;
         break;
+      case "end":
+        S.startAt = S.meetAt = null;
+        break;
       case "bell":
-        face.flash();
-        if (!bell.ring()) nag();
+        screen.ring();
         return;
       case "set":
         if (Number.isFinite(m.n)) S.n = Math.min(Math.max(Math.round(m.n), 1), 999 * 60);
@@ -628,94 +895,100 @@ function startDisplay() {
     seen = true;
     face.paint(S.color);
     publish();
-    refresh();
+    screen.refresh();
   }
 
-  const net = link(room.code, "display", {
-    up(ok) { $("lost").hidden = ok; },
+  const net = link(room.code, "host", {
+    up(ok) { screen.lost(ok ? "" : "#i-wifi-off"); },
     open() { publish(); },
-    msg(m) { command(m); },
+    msg: command,
   });
+  stop = () => { net.close(); screen.stop(); };
+}
 
-  function nag() {
-    sound.hidden = false;
-    sound.classList.remove("shake"); void sound.offsetWidth; sound.classList.add("shake");
+/* Following the host: what remotes and extra screens share ── */
+function follow(code, role, on) {
+  const began = Date.now();
+  let up = false, version = 0, heard = 0, best = Infinity, helloId = "";
+  offset = 0;
+  Object.assign(S, IDLE);
+
+  // Ask the host to answer. Its reply carries its clock, and the round trip tells us the delay.
+  function hello() {
+    helloId = uid(); best = Infinity;
+    net.send({ id: helloId, op: "hello", as: role, c: Date.now() });
   }
-
-  // Any tap or key arms the sound, then rings once so the room can check the volume.
-  let arming = false;
-  async function arm() {
-    wakeLock();
-    if (bell.ready || arming) return;
-    arming = true;
-    const ok = await bell.arm();
-    arming = false;
-    if (ok) { bell.ring(); face.flash(); }
-    refresh();
-  }
-
-  async function wakeLock() {
-    if (lock || !("wakeLock" in navigator) || document.visibilityState !== "visible") return;
-    try { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => { lock = null; }); } catch {}
-  }
-
-  function stir() {
-    el.classList.remove("quiet");
-    clearTimeout(quietTimer);
-    quietTimer = setTimeout(() => el.classList.add("quiet"), 2600);
-  }
-
-  const onVisible = () => { wakeLock(); refresh(); };
-  const onKey = (e) => { arm(); if (e.key === "f" || e.key === "F") toggleFull(); };
-  const onFull = () => $("full").firstElementChild.firstElementChild.setAttribute("href", document.fullscreenElement ? "#i-minimize" : "#i-maximize");
-  function toggleFull() {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else document.documentElement.requestFullscreen?.().catch(() => {});
-  }
-
-  $("full").hidden = !document.fullscreenEnabled;
-  $("full").onclick = toggleFull;
-  $("showPair").onclick = () => { forced = true; refresh(); };
-  $("pairClose").onclick = () => { forced = false; refresh(); };
-  $("toJoin").onclick = () => { location.hash = "join"; };
-  el.ondblclick = (e) => { if (!e.target.closest("button")) toggleFull(); };
-  document.addEventListener("click", arm);
-  document.addEventListener("pointermove", stir);
-  document.addEventListener("pointerdown", stir);
-  document.addEventListener("keydown", onKey);
-  document.addEventListener("visibilitychange", onVisible);
-  document.addEventListener("fullscreenchange", onFull);
-
-  face.paint(S.color);
-  refresh(); stir(); wakeLock();
-  loop(() => {
-    if (face.update() && S.auto) { bell.ring(); face.flash(); }
+  const net = link(code, role, {
+    up(ok) { up = ok; on.up(ok); },
+    open: hello,
+    msg(m, kept, channel) {
+      if (channel === "c") { on.command?.(m); return; }
+      const now = Date.now();
+      if (!Number.isFinite(m.v) || !Number.isFinite(m.now)) return;
+      if (!kept) heard = now; // a live message means the host is there
+      if (m.re && m.re.id === helloId) {
+        const trip = now - m.re.c;
+        if (trip >= 0 && trip < best) { best = trip; offset = m.now - (m.re.c + now) / 2; self.synced = true; }
+      } else if (!self.synced && !kept) {
+        offset = m.now - now;
+      }
+      if (m.v < version) return; // an older copy from a slower relay
+      version = m.v;
+      Object.assign(S, {
+        startAt: Number.isFinite(m.startAt) ? m.startAt : null,
+        meetAt: Number.isFinite(m.meetAt) ? m.meetAt : null,
+        n: Number.isFinite(m.n) ? m.n : S.n,
+        color: /^#[0-9a-f]{6}$/.test(m.color) ? m.color : S.color,
+        auto: m.auto !== false,
+      });
+      on.state();
+    },
   });
-
-  stop = () => {
-    net.close(); clearTimeout(quietTimer);
-    document.removeEventListener("click", arm);
-    document.removeEventListener("pointermove", stir);
-    document.removeEventListener("pointerdown", stir);
-    document.removeEventListener("keydown", onKey);
-    document.removeEventListener("visibilitychange", onVisible);
-    document.removeEventListener("fullscreenchange", onFull);
-    lock?.release().catch(() => {});
+  const pulse = setInterval(() => { if (up) hello(); }, 15000);
+  const watch = setInterval(() => {
+    const now = Date.now();
+    on.host(heard ? now - heard < 35000 : now - began < 4000);
+  }, 500);
+  const self = {
+    synced: false,
+    get up() { return up; },
+    send: (op, extra) => net.send({ id: uid(), op, ...extra }),
+    stop() { net.close(); clearInterval(pulse); clearInterval(watch); },
   };
+  return self;
+}
+
+/* Extra screen: shows and rings along with the host, decides nothing ── */
+function startScreen(code) {
+  const fresh = once();
+  let up = false, host = true;
+  const signs = () => screen.lost(!up ? "#i-wifi-off" : !host ? "#i-monitor-off" : "");
+  const room = follow(code, "screen", {
+    up(ok) { up = ok; signs(); },
+    host(ok) { host = ok; signs(); },
+    state() { face.paint(S.color); },
+    command(m) { if (m.op === "bell" && fresh(m.id)) screen.ring(); },
+  });
+  const screen = bigScreen(code, () => true);
+  stop = () => { room.stop(); screen.stop(); };
 }
 
 /* Join ────────────────────────────────────────────────── */
 function startJoin() {
   show("join");
   const cells = [...$("slots").children];
-  let code = "";
+  let code = "", as = "";
+  const pick = (v) => {
+    as = v;
+    for (const b of $("as").children) b.setAttribute("aria-pressed", String(b.dataset.as === as));
+  };
   const drawSlots = () => cells.forEach((c, i) => { c.textContent = code[i] || ""; c.classList.toggle("at", i === code.length); });
   const press = (k) => {
     if (k === "back") { location.hash = ""; return; }
     if (k === "del") code = code.slice(0, -1);
     else if (code.length < 6) code += k;
     drawSlots();
-    if (code.length === 6) setTimeout(() => { location.hash = code; }, 120);
+    if (code.length === 6) setTimeout(() => { location.hash = code + as; }, 120);
   };
   const onKey = (e) => {
     if (/^\d$/.test(e.key)) press(e.key);
@@ -724,7 +997,8 @@ function startJoin() {
   };
   $("pad").onclick = (e) => { const b = e.target.closest("button"); if (b) press(b.dataset.k); };
   document.addEventListener("keydown", onKey);
-  drawSlots();
+  $("as").onclick = (e) => { const b = e.target.closest("button"); if (b) pick(b.dataset.as); };
+  pick(""); drawSlots();
   stop = () => document.removeEventListener("keydown", onKey);
 }
 
@@ -739,55 +1013,20 @@ for (const c of COLORS) {
 
 function startRemote(code) {
   show("remote");
-  const el = views.remote, mins = $("mins");
-  const began = Date.now();
-  let up = false, version = 0, heard = 0, synced = false, best = Infinity, helloId = "";
-  let nTimer, holdTimer, holdRepeat;
+  const el = views.remote, mins = $("mins"), end = $("end");
+  let nTimer, holdTimer, holdRepeat, sureTimer;
   $("room").textContent = spaced(code);
   el.classList.add("down");
-  offset = 0;
-  Object.assign(S, { startAt: null, n: 300, color: "#0b0b0c", auto: true });
 
-  // Ask the big screen to answer. Its reply carries its clock, and the round trip tells us the delay.
-  function hello() {
-    helloId = uid(); best = Infinity;
-    net.send({ id: helloId, op: "hello", c: Date.now() });
-  }
-
-  const net = link(code, "remote", {
-    up(ok) { up = ok; el.classList.toggle("down", !ok); $("noNet").hidden = ok; },
-    open() { hello(); },
-    msg(m, kept) {
-      const now = Date.now();
-      if (!Number.isFinite(m.v) || !Number.isFinite(m.now)) return;
-      if (!kept) heard = now; // a live message means the big screen is there
-      if (m.re && m.re.id === helloId) {
-        const trip = now - m.re.c;
-        if (trip >= 0 && trip < best) { best = trip; offset = m.now - (m.re.c + now) / 2; synced = true; }
-      } else if (!synced && !kept) {
-        offset = m.now - now;
-      }
-      if (m.v < version) return; // an older copy from a slower relay
-      version = m.v;
-      Object.assign(S, {
-        startAt: Number.isFinite(m.startAt) ? m.startAt : null,
-        n: Number.isFinite(m.n) ? m.n : S.n,
-        color: /^#[0-9a-f]{6}$/.test(m.color) ? m.color : S.color,
-        auto: m.auto !== false,
-      });
-      sync();
-    },
+  const room = follow(code, "remote", {
+    up(ok) { el.classList.toggle("down", !ok); $("noNet").hidden = ok; },
+    host(ok) { $("noScreen").hidden = ok; },
+    state: sync,
   });
-  const pulse = setInterval(() => {
-    if (up) hello();
-  }, 15000);
-  const watch = setInterval(() => {
-    const now = Date.now();
-    $("noScreen").hidden = heard ? now - heard < 35000 : now - began < 4000;
-  }, 500);
 
   function sync() {
     mini.paint(S.color);
+    end.hidden = S.meetAt == null;
     $("goIcon").setAttribute("href", S.startAt == null ? "#i-play" : "#i-rotate-ccw");
     $("auto").setAttribute("aria-pressed", String(S.auto));
     $("autoIcon").setAttribute("href", S.auto ? "#i-alarm-clock" : "#i-alarm-clock-off");
@@ -799,15 +1038,24 @@ function startRemote(code) {
     if (!hit) $("custom").value = S.color;
   }
 
-  const cmd = (op, extra) => net.send({ id: uid(), op, ...extra });
+  const cmd = room.send;
   const tap = (b) => { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 120); navigator.vibrate?.(12); };
   const go = () => {
     S.startAt = Date.now() + offset; // show it at once; the big screen confirms
-    cmd("start", synced ? { at: S.startAt } : null);
+    S.meetAt ??= S.startAt;
+    cmd("start", room.synced ? { at: S.startAt } : null);
     tap($("go")); sync();
   };
   const halt = () => { S.startAt = null; cmd("stop"); tap($("halt")); sync(); };
-  const ring = () => { cmd("bell"); mini.flash(); tap($("ring")); };
+  const ring = () => { cmd("bell"); mini.flash(); pip.flash(); tap($("ring")); };
+  // Ending clears the meeting's total, so it takes a second tap.
+  const unsure = () => { clearTimeout(sureTimer); end.classList.remove("sure"); end.textContent = "結束會議"; };
+  end.onclick = () => {
+    if (end.classList.contains("sure")) { unsure(); S.startAt = S.meetAt = null; cmd("end"); sync(); return; }
+    end.classList.add("sure"); end.textContent = "確定結束？";
+    sureTimer = setTimeout(unsure, 3000);
+  };
+  unsure();
 
   function setMinutes(v) {
     v = Math.min(999, Math.max(1, Math.round(v) || 1));
@@ -845,7 +1093,7 @@ function startRemote(code) {
 
   // Space = next, B = bell, S = stop, arrows = limit. No need to look at the screen.
   const onKey = (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || !up) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || !room.up) return;
     const k = e.key.toLowerCase();
     if (k === " " || k === "enter") { e.preventDefault(); if (!e.repeat) go(); }
     else if (k === "b") { if (!e.repeat) ring(); }
@@ -858,29 +1106,32 @@ function startRemote(code) {
   el.onkeyup = (e) => { if (e.key === " " && e.target.tagName === "BUTTON") e.preventDefault(); };
 
   sync();
-  loop(() => mini.update());
+  tick = () => mini.update();
 
   stop = () => {
-    net.close(); clearInterval(pulse); clearInterval(watch);
+    room.stop(); clearTimeout(sureTimer);
     clearTimeout(nTimer); clearTimeout(holdTimer); clearInterval(holdRepeat);
     document.removeEventListener("keydown", onKey);
   };
 }
 
-/* ── Routing: no hash = big screen, #123456 = remote for that room, #join = type a number ── */
+/* ── Routing: no hash = host screen, #123456 = remote for that room,
+      #123456/screen = extra screen for it, #join = type a number ── */
 function route() {
-  stop(); stop = () => {};
-  cancelAnimationFrame(frame);
+  stop(); stop = tick = () => {};
   const h = location.hash.slice(1);
   if (/^\d{6}$/.test(h)) startRemote(h);
+  else if (/^\d{6}\/screen$/.test(h)) startScreen(h.slice(0, 6));
   else if (h === "join") startJoin();
-  else startDisplay();
+  else startHost();
 }
 addEventListener("hashchange", route);
 
 document.fonts.load('800 100px "Digits"').catch(() => {}).then(() => {
   measure();
+  pip.init();
   route();
+  frames();
   face.fit(); mini.fit();
 });
 </script>

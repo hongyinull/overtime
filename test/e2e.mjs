@@ -14,7 +14,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const results = [];
 const check = (name, ok, extra = '') => { results.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra ? '  ' + extra : '')); };
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2' };
 const web = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (!url.pathname.startsWith('/overtime/')) { res.writeHead(404).end(); return; }
@@ -120,6 +120,80 @@ await remote.tap('#halt');
 await sleep(400);
 check('stop returns to idle 0:00', await digits(display, '#face') === '0:00');
 
+// the meeting total starts with the first start and survives restarts and stops
+const meet = (page, sel) => page.evaluate((s) => document.querySelector(s + ' .meet').textContent, sel);
+const m1 = await meet(display, '#face'), m1r = await meet(remote, '#mini');
+check('meeting total keeps running after stop', /^會議 0:[12]\d$/.test(m1), m1);
+check('remote shows the same meeting total', m1r === m1, m1r);
+
+// a second big screen in the same room, clock 5 s slow, whose animation frames never fire (covered by slides)
+const hall = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+await hall.addInitScript(setup(RELAYS, -5000) + ';window.requestAnimationFrame = () => 0;');
+const second = await hall.newPage(); watch(second, 'second');
+await second.goto(BASE + '#' + code + '/screen');
+await second.waitForSelector('#lost', { state: 'hidden' });
+await second.mouse.click(640, 360);
+await sleep(900);
+check('second screen joins without a pairing screen', await second.isHidden('#pair'));
+check('second screen shows the same meeting total', await meet(second, '#face') === await meet(display, '#face'), await meet(second, '#face'));
+send('set', { n: 3 });
+await remote.tap('#go');
+await sleep(1500);
+const [d1, d2] = await Promise.all([digits(display, '#face'), digits(second, '#face')]);
+check('both screens show the same time', d1 === d2 && d1 === '0:01', d1 + ' vs ' + d2);
+const rings = () => Promise.all([display, second].map(p => p.evaluate(() => window.__rings)));
+const q0 = await rings();
+await remote.tap('#ring');
+await sleep(400);
+const q1 = await rings();
+check('bell rings once on every screen', q1.every((v, i) => v === q0[i] + 1), q0 + ' -> ' + q1);
+await sleep(1900);
+const q2 = await rings();
+check('time-up rings once on every screen, covered or not', q2.every((v, i) => v === q1[i] + 1), q1 + ' -> ' + q2);
+await second.screenshot({ path: OUT + '/09-second-screen.png' });
+send('set', { n: 180 });
+
+// picture-in-picture, both kinds
+if (await display.evaluate(() => 'documentPictureInPicture' in window)) {
+  const [win] = await Promise.all([big.waitForEvent('page'), display.click('#pip', { force: true })]);
+  await sleep(600);
+  const t = await win.evaluate(() => [document.querySelector('.digits').textContent, document.querySelector('.meet').textContent]);
+  check('floating page shows the timer and the meeting total', /^\d:\d\d/.test(t[0]) && /^會議/.test(t[1]), t.join(' | '));
+  await win.screenshot({ path: OUT + '/10-pip.png' }).catch(() => {});
+  await display.evaluate(() => documentPictureInPicture.window.close());
+}
+const old = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+await old.addInitScript(setup(RELAYS) + ';delete window.documentPictureInPicture;');
+const vid = await old.newPage(); watch(vid, 'video-pip');
+await vid.goto(BASE + '#' + code + '/screen');
+await vid.waitForSelector('#lost', { state: 'hidden' });
+await vid.waitForFunction(() => document.querySelector('.pipsrc')?.readyState >= 2);
+await vid.mouse.move(600, 300);
+await vid.click('#pip');
+await sleep(800);
+check('video picture-in-picture opens where a page cannot float', await vid.evaluate(() => document.pictureInPictureElement?.className) === 'pipsrc');
+const frame = await vid.evaluate(() => { const v = document.querySelector('.pipsrc'), c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0); return c.toDataURL('image/png'); });
+fs.writeFileSync(OUT + '/11-video-pip.png', Buffer.from(frame.split(',')[1], 'base64'));
+await old.close(); await hall.close();
+
+// ending the meeting takes two taps
+await remote.tap('#end');
+await sleep(300);
+check('one tap does not end the meeting', await meet(display, '#face') !== '');
+await remote.tap('#end');
+await sleep(400);
+check('second tap ends the meeting', await meet(display, '#face') === '' && await digits(display, '#face') === '0:00');
+
+// coming back to the page while relays are still connecting must not break the links
+const waker = await phone.newPage(); watch(waker, 'waker');
+await waker.goto(BASE + '#' + code);
+await waker.evaluate(() => { for (let i = 0; i < 5; i++) document.dispatchEvent(new Event('visibilitychange')); });
+await waker.waitForSelector('#remote:not(.down)');
+await sleep(500);
+await waker.tap('#go'); await sleep(400);
+check('commands arrive after waking mid-connection', await display.evaluate(() => S.startAt != null));
+await waker.close();
+
 // one relay dies: everything keeps working through the other
 await relayA.stop();
 await sleep(600);
@@ -176,7 +250,12 @@ await pp.screenshot({ path: OUT + '/07-phone-portrait-pair.png' });
 await pp.tap('#toJoin');
 await pp.waitForSelector('#join:not([hidden])');
 await pp.tap('#pad button[data-k="1"]'); await pp.tap('#pad button[data-k="2"]');
+await pp.tap('#as button[data-as="/screen"]');
 await pp.screenshot({ path: OUT + '/08-join.png' });
+
+for (const k of '3456') await pp.tap(`#pad button[data-k="${k}"]`);
+await pp.waitForFunction(() => location.hash === '#123456/screen');
+check('typing a code can join as a big screen', await pp.isVisible('#display'));
 
 bot.end(true);
 console.log(errors.length ? 'ERRORS\n' + errors.join('\n') : 'no page errors');
